@@ -2,7 +2,9 @@ import SwiftUI
 
 @MainActor
 struct ProductsView: View {
-    @State private var viewModel = ProductsViewModel()
+	@State private var viewModel = ProductsViewModel(
+		service: ProductService()
+	)
     @State private var isShowingCreateSheet = false
     
     var body: some View {
@@ -30,7 +32,12 @@ struct ProductsView: View {
             }
             .navigationDestination(for: Product.self) { product in
                 ProductDetailView(product: product)
+					.environment(viewModel)
             }
+			.sheet(isPresented: $isShowingCreateSheet, content: {
+				ProductFormView(intent: .create)
+					.environment(viewModel)
+			})
             .refreshable { await viewModel.loadProducts() }
             .task { await viewModel.loadProducts() }
         }
