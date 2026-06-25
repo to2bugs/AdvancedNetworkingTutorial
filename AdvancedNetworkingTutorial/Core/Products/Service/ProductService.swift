@@ -23,7 +23,7 @@ struct ProductService: ProductServiceProtocol {
 		
 		let apiRequest = try APIRequest<Product>(
 			method: .post,
-			path: "products",
+			path: APIRoute.products(.list),
 			body: payload
 		)
 		
@@ -33,7 +33,10 @@ struct ProductService: ProductServiceProtocol {
 	
 	// 获取Products
 	func fetchProducts() async throws -> [Product] {
-		let apiRequest = APIRequest<[Product]>(method: .get, path: "products")
+		let apiRequest = APIRequest<[Product]>(
+			method: .get,
+			path: APIRoute.products(.list)
+		)
 		return try await execute(apiRequest)
 	}
 	
@@ -42,7 +45,7 @@ struct ProductService: ProductServiceProtocol {
 
 		let apiRequest = try APIRequest<Product>(
 			method: .put,
-			path: "products/\(id)",
+			path: APIRoute.products(.byID(id)),
 			queryItems: [],
 			headers: ["Content-Type": "application/json"],
 			body: payload
@@ -56,7 +59,7 @@ struct ProductService: ProductServiceProtocol {
 		
 		let apiRequest = APIRequest<EmptyResponse>(
 			method: .delete,
-			path: "products/\(id)"
+			path: APIRoute.products(.byID(id))
 		)
 		let _ = try await execute(apiRequest)
 	}
