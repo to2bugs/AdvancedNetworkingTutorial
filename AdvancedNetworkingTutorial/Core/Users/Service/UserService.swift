@@ -14,12 +14,16 @@ protocol UserServiceProtocol {
 }
 
 struct UserService: UserServiceProtocol {
-	let baseURL: URL = URL(string: "https://api.escuelajs.co/api/v1")!
+	var apiClient: APIClient
+	
+	init() {
+		self.apiClient = APIClient(baseURL: URLConstants.baseURL)
+	}
 	
 	// 获取
 	func fetchUsers() async throws -> [User] {
 		let apiRequest = APIRequest<[User]>(method: .get, path: .users(.list))
-		return try await execute(apiRequest)
+		return try await self.apiClient.execute(apiRequest)
 	}
 	
 	// 创建
@@ -30,7 +34,7 @@ struct UserService: UserServiceProtocol {
 			body: payload
 		)
 		
-		return try await execute(apiRequest)
+		return try await self.apiClient.execute(apiRequest)
 	}
 	
 	// 更新
@@ -41,27 +45,9 @@ struct UserService: UserServiceProtocol {
 			body: payload
 		)
 		
-		return try await execute(apiRequest)
+		return try await self.apiClient.execute(apiRequest)
 	}
 	
-	///
-	
-	func execute<Response: Decodable>(_ apiRequest: APIRequest<Response>) async throws -> Response {
-		let request = try apiRequest.makeURLRequest(baseURL: baseURL)
-		
-		let (data, response) = try await URLSession.shared.data(for: request)
-		
-		guard let httpResponse = response as? HTTPURLResponse else {
-			throw URLError(.badServerResponse)
-		}
-		guard (200...299) ~= httpResponse.statusCode else {
-			let bodyString = String(data: data, encoding: .utf8) ?? "<non-UTF8 body>"
-			print("Create Failed: \(httpResponse.statusCode) - \(bodyString)")
-			throw URLError(.badServerResponse)
-		}
-		
-		return try JSONDecoder().decode(Response.self, from: data)
-	}
 }
 
 struct MockUserService: UserServiceProtocol {

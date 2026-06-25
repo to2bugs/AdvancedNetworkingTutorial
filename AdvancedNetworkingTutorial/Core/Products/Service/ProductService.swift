@@ -16,7 +16,12 @@ protocol ProductServiceProtocol {
 
 // 生产用的Service
 struct ProductService: ProductServiceProtocol {
-	private let baseURL: URL = URL(string: "https://api.escuelajs.co/api/v1/")!
+	
+	private var apiClient: APIClient
+	
+	init() {
+		self.apiClient = APIClient(baseURL: URLConstants.baseURL)
+	}
 	
 	// 新建Product
 	func createProduct(_ payload: CreateProductRequest) async throws -> Product {
@@ -27,7 +32,7 @@ struct ProductService: ProductServiceProtocol {
 			body: payload
 		)
 		
-		return try await execute(apiRequest)
+		return try await self.apiClient.execute(apiRequest)
 	}
 
 	
@@ -37,7 +42,7 @@ struct ProductService: ProductServiceProtocol {
 			method: .get,
 			path: APIRoute.products(.list)
 		)
-		return try await execute(apiRequest)
+		return try await self.apiClient.execute(apiRequest)
 	}
 	
 	// 更新Product
@@ -51,7 +56,7 @@ struct ProductService: ProductServiceProtocol {
 			body: payload
 		)
 		
-		return try await execute(apiRequest)
+		return try await self.apiClient.execute(apiRequest)
 	}
 	
 	// 删除Product "https://api.escuelajs.co/api/v1/products/\(id)"
@@ -61,26 +66,7 @@ struct ProductService: ProductServiceProtocol {
 			method: .delete,
 			path: APIRoute.products(.byID(id))
 		)
-		let _ = try await execute(apiRequest)
-	}
-	
-	///
-	private func execute<Response: Decodable>(_ apiRequest: APIRequest<Response>) async throws -> Response {
-		let request = try apiRequest.makeURLRequest(baseURL: baseURL)
-		
-		let (data, response) = try await URLSession.shared.data(for: request)
-		
-		guard let httpResponse = response as? HTTPURLResponse else {
-			throw URLError(.badServerResponse)
-		}
-		guard 200..<300 ~= httpResponse.statusCode else {
-			let bodyString = String(data: data, encoding: .utf8) ?? "<non-UTF8 body>"
-			print("Create Failed: \(httpResponse.statusCode) - \(bodyString)")
-			
-			throw URLError(.badServerResponse)
-		}
-		
-		return try JSONDecoder().decode(Response.self, from: data)
+		let _ = try await self.apiClient.execute(apiRequest)
 	}
 }
 
