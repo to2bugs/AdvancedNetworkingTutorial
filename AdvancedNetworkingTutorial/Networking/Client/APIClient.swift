@@ -9,24 +9,26 @@ import Foundation
 
 struct APIClient {
 	let baseURL: URL
-	var session: URLSession = .shared
-	var decoder: JSONDecoder = JSONDecoder()
+	var session: URLSession = .shared // 作为单独的参数是为了可能会修改其配置
+	var decoder: JSONDecoder = JSONDecoder() // 作为单独的参数是为了可能会修改其配置
 	
 	func execute<Response: Decodable>(_ apiRequest: APIRequest<Response>) async throws -> Response {
-		let request = try apiRequest.makeURLRequest(baseURL: baseURL)
-		
-		let (data, response) = try await session.data(for: request)
-		
-		guard let httpResponse = response as? HTTPURLResponse else {
-			throw URLError(.badServerResponse)
-		}
-		guard 200..<300 ~= httpResponse.statusCode else {
-			let bodyString = String(data: data, encoding: .utf8) ?? "<non-UTF8 body>"
-			print("Create Failed: \(httpResponse.statusCode) - \(bodyString)")
+		do {
+			let request = try apiRequest.makeURLRequest(baseURL: baseURL)
 			
-			throw URLError(.badServerResponse)
+			let (data, response) = try await session.data(for: request)
+			
+			guard let httpResponse = response as? HTTPURLResponse else {
+				throw NetworkError.invalidResponse
+			}
+			guard 200..<300 ~= httpResponse.statusCode else {
+				throw NetworkError.httpStatus(code: httpResponse.statusCode)
+			}
+			
+			return try decoder.decode(Response.self, from: data)
+		} catch {
+			let mapped: NetworkError = NetworkErrorMapper.map(error)
+			throw mapped
 		}
-		
-		return try decoder.decode(Response.self, from: data)
 	}
 }
