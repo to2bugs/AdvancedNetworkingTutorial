@@ -7,9 +7,10 @@
 
 import Foundation
 
-@Observable
+@Observable @MainActor
 final class ProductsViewModel {
-    var products: [Product] = []
+	var loadingState: LoadingState<[Product]> = .idle
+	
 	// 依赖注入
 	private let service: ProductServiceProtocol
 	// 依赖注入: 以便在初始化的时候，可以选择使用哪个服务进行注入
@@ -18,9 +19,13 @@ final class ProductsViewModel {
 	}
     
     func loadProducts() async {
+		loadingState = .loading
 		do {
-			self.products = try await self.service.fetchProducts()
+			let products = try await self.service.fetchProducts()
+			self.loadingState = products.isEmpty ? LoadingState.empty :
+				.loaded(products)
 		} catch {
+			loadingState = .error(error.localizedDescription)
 			print(
 				"DEBUG: Failed to fetch products with error: \(error.localizedDescription)"
 			)
@@ -30,8 +35,7 @@ final class ProductsViewModel {
 	func createProduct(_ payload: CreateProductRequest) async {
 		do {
 			let newProduct = try await service.createProduct(payload)
-			print("New Product: \(newProduct)")
-			products.insert(newProduct, at: 0)
+			insertOrStartProducts(with: newProduct)
 		} catch {
 			print(
 				"DEBUG: Failed to create product with error: \(error.localizedDescription)"
@@ -40,19 +44,13 @@ final class ProductsViewModel {
 	}
 	
 	func updateProduct(_ id: Int, with payload: UpdateProductRequest) async {
-		guard let index = products.firstIndex(where: { product in
-			product.id == id
-		}) else {
-			return
-		}
-		
 		do {
 			let updatedProduct = try await service.updateProduct(
 				id,
 				with: payload
 			)
-			print("Update Product: \(updatedProduct)")
-			products[index] = updatedProduct
+			
+			replaceProductIfLoaded(with: updatedProduct)
 		} catch {
 			print(
 				"DEBUG: Failed to update product with error: \(error.localizedDescription)"
@@ -61,19 +59,47 @@ final class ProductsViewModel {
 	}
 	
 	func deleteProduct(_ id: Int) async {
-		guard let index = products.firstIndex(where: { product in
-			product.id == id
-		}) else {
-			return
-		}
-		
 		do {
 			try await service.deleteProduct(id)
-			products.remove(at: index)
+			removeProductIfLoaded(id: id)
 		} catch {
 			print(
 				"DEBUG: Failed to delete product with error: \(error.localizedDescription)"
 			)
 		}
+	}
+	
+	
+	///
+	private func insertOrStartProducts(with product: Product) {
+		switch loadingState {
+			case .loaded(var products):
+				products.insert(product, at: 0)
+				loadingState = .loaded(products)
+			default:
+				loadingState = .loaded([product])
+		}
+	}
+	
+	private func replaceProductIfLoaded(with product: Product) {
+		guard case .loaded(var products) = loadingState else {
+			return
+		}
+		guard let index = products.firstIndex(where: { $0.id == product.id }) else {
+			return
+		}
+		products[index] = product
+		loadingState = .loaded(products)
+	}
+	
+	private func removeProductIfLoaded(id: Int) {
+		guard case .loaded(var products) = loadingState else {
+			return
+		}
+		guard let index = products.firstIndex(where: { $0.id == id }) else {
+			return
+		}
+		products.remove(at: index)
+		loadingState = .loaded(products)
 	}
 }
